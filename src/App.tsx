@@ -1,11 +1,15 @@
+import { MessageCircle, Phone } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import {
   ADDITIONAL_PERSON_RATE,
   COMPARISON_LABELS,
+  CONTACT_CHANNELS,
   EMPTY_PROGRAMS_MESSAGE,
   EXPERIENCE_PROGRAMS,
   PRICING_GUIDE_TEXT,
   calculateTwoPersonTotal,
+  formatKakaoHref,
+  formatPhoneHref,
   formatPriceField,
   formatTextField,
   type ExperienceProgram,
@@ -78,11 +82,15 @@ export default function App() {
   const [failedTopImages, setFailedTopImages] = useState<Record<string, boolean>>({});
   const [isCelloPlaying, setIsCelloPlaying] = useState(false);
   const [activeTopicMusicId, setActiveTopicMusicId] = useState<string | null>(null);
+  const [isInquiryOpen, setIsInquiryOpen] = useState(false);
   const celloPlayerRef = useRef<QuietCelloPlayer | null>(null);
   const ambientPlayerRef = useRef<AmbientMusicPlayer | null>(null);
   const headerVideoRef = useRef<HTMLVideoElement | null>(null);
   const bottomVideoRef = useRef<HTMLVideoElement | null>(null);
   const rows = EXPERIENCE_PROGRAMS.map(buildProgramRow);
+  const kakaoHref = formatKakaoHref(CONTACT_CHANNELS.kakaoChatUrl);
+  const phoneDisplay = formatTextField(CONTACT_CHANNELS.phoneNumber);
+  const phoneHref = formatPhoneHref(CONTACT_CHANNELS.phoneNumber);
 
   const applySlowPlayback = () => {
     const video = headerVideoRef.current;
@@ -507,6 +515,79 @@ export default function App() {
               {PRICING_GUIDE_TEXT}
             </p>
           </aside>
+
+          <div className="mt-5 sm:mt-6">
+            <button
+              type="button"
+              aria-expanded={isInquiryOpen}
+              aria-controls="consultation-inquiry-panel"
+              onClick={() => setIsInquiryOpen((prev) => !prev)}
+              className="w-full sm:w-auto inline-flex items-center justify-center min-h-[44px] px-6 py-3 rounded-xl bg-[#B95329] hover:bg-[#A14621] active:scale-[0.99] text-white text-[15px] font-semibold tracking-tight shadow-sm transition-all duration-150 cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B95329]"
+            >
+              상담 예약 문의하기
+            </button>
+
+            {isInquiryOpen && (
+              <div
+                id="consultation-inquiry-panel"
+                className="mt-3 rounded-2xl bg-white border border-[#EAE0D5] p-4 sm:p-5 shadow-[0_2px_12px_rgba(68,48,32,0.04)]"
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {kakaoHref ? (
+                    <a
+                      href={kakaoHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-between gap-3 rounded-xl border border-[#EAE0D5] bg-[#FCF8F2] hover:bg-[#F7F1E7] px-4 py-3.5 min-h-[48px] transition-colors touch-manipulation focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B95329]"
+                    >
+                      <span className="flex items-center gap-2.5 text-[14px] sm:text-[15px] font-semibold text-[#2B2520]">
+                        <MessageCircle className="w-4 h-4 text-[#B95329] shrink-0" aria-hidden="true" />
+                        <span>카카오톡 상담 예약</span>
+                      </span>
+                      <span className="text-[13px] font-medium text-[#B95329] whitespace-nowrap shrink-0">
+                        연결하기
+                      </span>
+                    </a>
+                  ) : (
+                    <div className="flex items-center justify-between gap-3 rounded-xl border border-[#EAE0D5] bg-[#FCF8F2] px-4 py-3.5 min-h-[48px]">
+                      <span className="flex items-center gap-2.5 text-[14px] sm:text-[15px] font-semibold text-[#2B2520]">
+                        <MessageCircle className="w-4 h-4 text-[#786A5E] shrink-0" aria-hidden="true" />
+                        <span>카카오톡 상담 예약</span>
+                      </span>
+                      <span className="text-[13px] sm:text-[14px] text-[#A14D2E] whitespace-nowrap shrink-0">
+                        {formatTextField(CONTACT_CHANNELS.kakaoChatUrl).text}
+                      </span>
+                    </div>
+                  )}
+
+                  {phoneHref ? (
+                    <a
+                      href={phoneHref}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-[#EAE0D5] bg-[#FCF8F2] hover:bg-[#F7F1E7] px-4 py-3.5 min-h-[48px] transition-colors touch-manipulation focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B95329]"
+                    >
+                      <span className="flex items-center gap-2.5 text-[14px] sm:text-[15px] font-semibold text-[#2B2520]">
+                        <Phone className="w-4 h-4 text-[#B95329] shrink-0" aria-hidden="true" />
+                        <span>전화 연결</span>
+                      </span>
+                      <span className="text-[14px] font-semibold text-[#B95329] tabular-nums whitespace-nowrap shrink-0">
+                        {phoneDisplay.text}
+                      </span>
+                    </a>
+                  ) : (
+                    <div className="flex items-center justify-between gap-3 rounded-xl border border-[#EAE0D5] bg-[#FCF8F2] px-4 py-3.5 min-h-[48px]">
+                      <span className="flex items-center gap-2.5 text-[14px] sm:text-[15px] font-semibold text-[#2B2520]">
+                        <Phone className="w-4 h-4 text-[#786A5E] shrink-0" aria-hidden="true" />
+                        <span>전화 연결</span>
+                      </span>
+                      <span className="text-[13px] sm:text-[14px] text-[#A14D2E] whitespace-nowrap shrink-0">
+                        {phoneDisplay.text}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
         </section>
 
         <figure

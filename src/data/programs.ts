@@ -87,3 +87,27 @@ export function formatPriceField(
     isMissing: false,
   };
 }
+
+export interface ContactChannels {
+  kakaoChatUrl?: string | null;
+  phoneNumber?: string | null;
+}
+
+export const CONTACT_CHANNELS: ContactChannels = {
+  kakaoChatUrl: null,
+  phoneNumber: null,
+};
+
+export function formatKakaoHref(url?: string | null): string | null {
+  if (typeof url !== 'string') return null;
+  const trimmed = url.trim();
+  if (!/^https?:\/\//i.test(trimmed)) return null;
+  return trimmed;
+}
+
+export function formatPhoneHref(phone?: string | null): string | null {
+  if (typeof phone !== 'string') return null;
+  const cleaned = phone.replace(/[^\d+]/g, '');
+  if (cleaned.length < 7) return null;
+  return `tel:${cleaned}`;
+}
