@@ -1,0 +1,6 @@
+{
+  "name": "마음쉼 체험 비교",
+  "description": "마음쉼 카페에 방문할 청소년과 보호자가 두 프로그램의 활동 내용, 소요 시간, 1인 가격과 2인 총액을 한 화면에서 비교하는 연습용 페이지",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

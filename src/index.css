@@ -1,0 +1,21 @@
+@import "tailwindcss";
+
+@layer base {
+  html {
+    font-family: 'IBM Plex Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #FCF8F2;
+    color: #2B2520;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    background-color: #FCF8F2;
+    color: #2B2520;
+  }
+}
+
+.font-warm-serif {
+  font-family: 'Gowun Batang', 'IBM Plex Sans KR', serif;
+}
