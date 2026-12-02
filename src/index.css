@@ -19,3 +19,23 @@
 .font-warm-serif {
   font-family: 'Gowun Batang', 'IBM Plex Sans KR', serif;
 }
+
+@keyframes healingRoomDrift {
+  0% {
+    transform: scale(1) translate3d(0%, 0%, 0);
+  }
+  100% {
+    transform: scale(1.08) translate3d(-1.5%, -1%, 0);
+  }
+}
+
+.animate-healing-drift {
+  animation: healingRoomDrift 14s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-healing-drift {
+    animation: none;
+  }
+}

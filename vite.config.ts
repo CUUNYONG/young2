@@ -9,6 +9,30 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
+      {
+        name: 'resolve-opengraph-urls',
+        transformIndexHtml(html: string): string {
+          const rawCandidate =
+            process.env.APP_URL ||
+            process.env.VERCEL_PROJECT_PRODUCTION_URL ||
+            process.env.VERCEL_URL ||
+            '';
+          const trimmed = rawCandidate.trim().replace(/\/+$/, '');
+          if (!trimmed || trimmed === 'MY_APP_URL') {
+            return html;
+          }
+          const siteUrl = /^https?:\/\//i.test(trimmed)
+            ? trimmed
+            : `https://${trimmed}`;
+          return html
+            .replaceAll('content="/og-image.jpg"', `content="${siteUrl}/og-image.jpg"`)
+            .replaceAll('"image": "/og-image.jpg"', `"image": "${siteUrl}/og-image.jpg"`)
+            .replace(
+              '<meta property="og:type" content="website" />',
+              `<link rel="canonical" href="${siteUrl}/" />\n    <meta property="og:url" content="${siteUrl}/" />\n    <meta property="og:type" content="website" />`,
+            );
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.

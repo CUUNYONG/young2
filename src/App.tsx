@@ -73,12 +73,15 @@ function buildProgramRow(program: ExperienceProgram): FormattedProgramRow {
 
 export default function App() {
   const [bottomImageFailed, setBottomImageFailed] = useState(false);
+  const [bottomVideoFailed, setBottomVideoFailed] = useState(false);
+  const [bottomScene, setBottomScene] = useState<'room' | 'window'>('room');
   const [failedTopImages, setFailedTopImages] = useState<Record<string, boolean>>({});
   const [isCelloPlaying, setIsCelloPlaying] = useState(false);
   const [activeTopicMusicId, setActiveTopicMusicId] = useState<string | null>(null);
   const celloPlayerRef = useRef<QuietCelloPlayer | null>(null);
   const ambientPlayerRef = useRef<AmbientMusicPlayer | null>(null);
   const headerVideoRef = useRef<HTMLVideoElement | null>(null);
+  const bottomVideoRef = useRef<HTMLVideoElement | null>(null);
   const rows = EXPERIENCE_PROGRAMS.map(buildProgramRow);
 
   const applySlowPlayback = () => {
@@ -91,11 +94,63 @@ export default function App() {
 
   useEffect(() => {
     applySlowPlayback();
+
+    const origin = window.location.origin;
+    const currentUrl = `${origin}${window.location.pathname}`;
+    const ogImageUrl = `${origin}/og-image.jpg`;
+
+    let ogUrlMeta = document.querySelector('meta[property="og:url"]');
+    if (!ogUrlMeta) {
+      ogUrlMeta = document.createElement('meta');
+      ogUrlMeta.setAttribute('property', 'og:url');
+      document.head.appendChild(ogUrlMeta);
+    }
+    ogUrlMeta.setAttribute('content', currentUrl);
+
+    document.querySelector('meta[property="og:image"]')?.setAttribute('content', ogImageUrl);
+    document.querySelector('meta[property="og:image:secure_url"]')?.setAttribute('content', ogImageUrl);
+    document.querySelector('meta[name="twitter:image"]')?.setAttribute('content', ogImageUrl);
+
+    let canonicalLink = document.querySelector('link[rel="canonical"]');
+    if (!canonicalLink) {
+      canonicalLink = document.createElement('link');
+      canonicalLink.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonicalLink);
+    }
+    canonicalLink.setAttribute('href', currentUrl);
+
     return () => {
       celloPlayerRef.current?.stop();
       ambientPlayerRef.current?.stop();
     };
   }, []);
+
+  useEffect(() => {
+    if (bottomVideoFailed) {
+      return;
+    }
+
+    if (bottomScene === 'room') {
+      const timer = window.setTimeout(() => {
+        const video = bottomVideoRef.current;
+        if (video) {
+          video.currentTime = 0;
+          void video.play().catch(() => {
+            setBottomScene('room');
+          });
+        }
+        setBottomScene('window');
+      }, 6000);
+
+      return () => window.clearTimeout(timer);
+    }
+
+    const fallbackTimer = window.setTimeout(() => {
+      setBottomScene('room');
+    }, 9500);
+
+    return () => window.clearTimeout(fallbackTimer);
+  }, [bottomScene, bottomVideoFailed]);
 
   const handleToggleTopicMusic = (topicId: string) => {
     if (!ambientPlayerRef.current) {
@@ -457,26 +512,64 @@ export default function App() {
           aria-label={
             isCelloPlaying
               ? '조용한 첼로 연주 중, 터치하여 멈추기'
-              : '힐링공간 사진, 터치하면 30초 분량의 조용한 첼로 연주곡이 나옵니다'
+              : '힐링공간 영상, 터치하면 30초 분량의 조용한 첼로 연주곡이 나옵니다'
           }
           onClick={handleToggleCello}
           onKeyDown={handleFigureKeyDown}
           className="relative mt-6 sm:mt-8 rounded-2xl overflow-hidden border border-[#EAE0D5] bg-[#F7F1E7] shadow-[0_4px_14px_rgba(68,48,32,0.05)] cursor-pointer select-none transition-transform duration-200 active:scale-[0.995] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E68A5C]"
         >
-          {!bottomImageFailed ? (
-            <>
-              <img
-                src="/assets/aistudio/3_____1c0b6364.jfif"
-                alt="마음쉼 카페 상담 공간 전경"
-                referrerPolicy="no-referrer"
-                onError={() => setBottomImageFailed(true)}
-                className="w-full aspect-[16/9] md:max-h-[420px] object-cover object-[50%_60%] block"
-              />
+          {!bottomImageFailed || !bottomVideoFailed ? (
+            <div className="relative w-full aspect-[16/9] md:max-h-[420px] overflow-hidden bg-[#F7F1E7]">
+              {!bottomImageFailed && (
+                <img
+                  src="/assets/aistudio/3_____1c0b6364.jfif"
+                  alt="마음쉼 카페 상담 공간 전경"
+                  referrerPolicy="no-referrer"
+                  onError={() => setBottomImageFailed(true)}
+                  className={`absolute inset-0 w-full h-full object-cover object-[50%_60%] block animate-healing-drift transition-opacity duration-[1500ms] ease-in-out ${
+                    bottomScene === 'room' || bottomVideoFailed
+                      ? 'opacity-100'
+                      : 'opacity-0'
+                  }`}
+                />
+              )}
+
+              {!bottomVideoFailed && (
+                <video
+                  ref={bottomVideoRef}
+                  src="/assets/aistudio/____1_ca913498.mp4"
+                  aria-label="창가 햇살 아래 쉬고 있는 모습 영상"
+                  muted
+                  playsInline
+                  preload="auto"
+                  onTimeUpdate={() => {
+                    const video = bottomVideoRef.current;
+                    if (
+                      bottomScene === 'window' &&
+                      video &&
+                      Number.isFinite(video.duration) &&
+                      video.duration > 2 &&
+                      video.currentTime >= video.duration - 1.5
+                    ) {
+                      setBottomScene('room');
+                    }
+                  }}
+                  onEnded={() => setBottomScene('room')}
+                  onError={() => {
+                    setBottomVideoFailed(true);
+                    setBottomScene('room');
+                  }}
+                  className={`absolute inset-0 w-full h-full object-cover object-[50%_30%] block transition-opacity duration-[1500ms] ease-in-out ${
+                    bottomScene === 'window' ? 'opacity-100' : 'opacity-0'
+                  }`}
+                />
+              )}
+
               <div
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-[#2C1F15]/80 via-[#2C1F15]/30 to-transparent"
+                className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-2/3 bg-gradient-to-t from-[#2C1F15]/80 via-[#2C1F15]/30 to-transparent"
                 aria-hidden="true"
               />
-              <figcaption className="absolute bottom-4 left-4 right-4 sm:bottom-6 sm:left-7 sm:right-7">
+              <figcaption className="absolute bottom-4 left-4 right-4 sm:bottom-6 sm:left-7 sm:right-7 z-20">
                 <span className="font-warm-serif block text-[20px] sm:text-[26px] md:text-[30px] font-bold tracking-[0.08em] text-[#FFF7EE] drop-shadow-[0_2px_6px_rgba(32,20,10,0.45)]">
                   힐링공간
                 </span>
@@ -487,10 +580,10 @@ export default function App() {
                 <span className="mt-2 block text-[12px] sm:text-[13px] text-[#FFF3E6]/90 drop-shadow-[0_1px_3px_rgba(32,20,10,0.5)]">
                   {isCelloPlaying
                     ? '조용한 첼로 연주 중 · 다시 터치하면 멈춰요'
-                    : '사진을 터치하면 조용한 첼로 연주가 나와요'}
+                    : '영상을 터치하면 조용한 첼로 연주가 나와요'}
                 </span>
               </figcaption>
-            </>
+            </div>
           ) : (
             <div className="flex flex-col aspect-[16/9] md:max-h-[420px] items-center justify-center bg-[#F7F1E7] px-6 py-12 text-center">
               <span className="font-warm-serif text-[22px] sm:text-[28px] font-bold tracking-[0.08em] text-[#5C4636]">
