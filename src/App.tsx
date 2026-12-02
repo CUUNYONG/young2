@@ -88,6 +88,8 @@ export default function App() {
     const video = headerVideoRef.current;
     if (!video) return;
     const targetRate = 1 / 3;
+    video.defaultMuted = true;
+    video.muted = true;
     video.defaultPlaybackRate = targetRate;
     video.playbackRate = targetRate;
   };
@@ -134,6 +136,8 @@ export default function App() {
       const timer = window.setTimeout(() => {
         const video = bottomVideoRef.current;
         if (video) {
+          video.defaultMuted = true;
+          video.muted = true;
           video.currentTime = 0;
           void video.play().catch(() => {
             setBottomScene('room');
@@ -212,7 +216,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FCF8F2] text-[#2B2520]">
+    <div className="min-h-screen flex flex-col bg-[#FCF8F2] text-[#2B2520] overflow-x-hidden">
       <div className="h-1.5 w-full bg-[#E68A5C]" aria-hidden="true" />
 
       <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-10 sm:pt-12 sm:pb-14">
@@ -261,7 +265,7 @@ export default function App() {
                   }
                   onClick={() => handleToggleTopicMusic(item.id)}
                   onKeyDown={(event) => handleTopicKeyDown(event, item.id)}
-                  className={`rounded-xl sm:rounded-2xl overflow-hidden bg-white border transition-all duration-200 cursor-pointer select-none active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E68A5C] shadow-[0_2px_10px_rgba(68,48,32,0.04)] ${
+                  className={`rounded-xl sm:rounded-2xl overflow-hidden bg-white border transition-all duration-200 cursor-pointer select-none touch-manipulation [-webkit-tap-highlight-color:transparent] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E68A5C] shadow-[0_2px_10px_rgba(68,48,32,0.04)] ${
                     isTopicPlaying
                       ? 'border-[#E68A5C] ring-2 ring-[#E68A5C]/45'
                       : 'border-[#EAE0D5]'
@@ -516,7 +520,7 @@ export default function App() {
           }
           onClick={handleToggleCello}
           onKeyDown={handleFigureKeyDown}
-          className="relative mt-6 sm:mt-8 rounded-2xl overflow-hidden border border-[#EAE0D5] bg-[#F7F1E7] shadow-[0_4px_14px_rgba(68,48,32,0.05)] cursor-pointer select-none transition-transform duration-200 active:scale-[0.995] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E68A5C]"
+          className="relative mt-6 sm:mt-8 rounded-2xl overflow-hidden border border-[#EAE0D5] bg-[#F7F1E7] shadow-[0_4px_14px_rgba(68,48,32,0.05)] cursor-pointer select-none touch-manipulation [-webkit-tap-highlight-color:transparent] transition-transform duration-200 active:scale-[0.995] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E68A5C]"
         >
           {!bottomImageFailed || !bottomVideoFailed ? (
             <div className="relative w-full aspect-[16/9] md:max-h-[420px] overflow-hidden bg-[#F7F1E7]">
