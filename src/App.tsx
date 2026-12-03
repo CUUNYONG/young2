@@ -682,6 +682,29 @@ export default function App() {
             </div>
           )}
         </figure>
+        <section aria-labelledby="autumn-gallery-title" className="mt-6 sm:mt-8">
+          <h2 id="autumn-gallery-title" className="font-warm-serif mb-3 text-xl font-bold text-[#5C4636]">
+            가을 풍경
+          </h2>
+          <div className="grid items-start gap-3 sm:grid-cols-[9fr_28.44fr] sm:gap-4">
+            <img
+              src="/assets/autumn/20261118_120609.webp"
+              alt="붉은색과 주황색 단풍으로 물든 숲"
+              width={923}
+              height={1641}
+              loading="lazy"
+              className="mx-auto h-auto w-full max-w-[240px] rounded-2xl sm:max-w-none"
+            />
+            <img
+              src="/assets/autumn/20261118_130525.webp"
+              alt="낙엽이 내려앉은 길과 그 옆으로 이어지는 단풍나무"
+              width={1729}
+              height={973}
+              loading="lazy"
+              className="h-auto w-full rounded-2xl"
+            />
+          </div>
+        </section>
       </main>
 
       <footer className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-8 border-t border-[#EAE0D5]">
