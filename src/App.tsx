@@ -1,15 +1,13 @@
-import { MessageCircle, Phone } from 'lucide-react';
+import { Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { FourSeasonsGallery } from './components/FourSeasonsGallery';
 import {
   ADDITIONAL_PERSON_RATE,
   COMPARISON_LABELS,
-  CONTACT_CHANNELS,
   EMPTY_PROGRAMS_MESSAGE,
   EXPERIENCE_PROGRAMS,
   PRICING_GUIDE_TEXT,
   calculateTwoPersonTotal,
-  formatKakaoHref,
-  formatPhoneHref,
   formatPriceField,
   formatTextField,
   type ExperienceProgram,
@@ -58,6 +56,15 @@ const TOP_TOPIC_PHOTOS: TopicPhoto[] = [
   },
 ];
 
+const HERO_TAGLINE = '마음 쉼 카페가 여유를 함께 만듭니다';
+const HERO_TAGLINE_CHARS = Array.from(HERO_TAGLINE);
+const TYPING_INTERVAL_MS = 120;
+const TYPING_PAUSE_MS = 2000;
+const BGM_AUDIO_SRC =
+  '/assets/aistudio/____________Felt_Piano_Accompaniment___1__20cc7326.mp3';
+const DEFAULT_BGM_VOLUME = 0.35;
+const CONSULTATION_FORM_URL = 'https://forms.gle/yPageumVAeWUqeqM6';
+
 function buildProgramRow(program: ExperienceProgram): FormattedProgramRow {
   const isExample = program.isExample ?? true;
   const totalAmount = calculateTwoPersonTotal(
@@ -82,15 +89,20 @@ export default function App() {
   const [failedTopImages, setFailedTopImages] = useState<Record<string, boolean>>({});
   const [isCelloPlaying, setIsCelloPlaying] = useState(false);
   const [activeTopicMusicId, setActiveTopicMusicId] = useState<string | null>(null);
-  const [isInquiryOpen, setIsInquiryOpen] = useState(false);
+  const [typedCharCount, setTypedCharCount] = useState(0);
+  const [isBgmPlaying, setIsBgmPlaying] = useState(false);
+  const [bgmVolume, setBgmVolume] = useState(DEFAULT_BGM_VOLUME);
+  const [bgmAwaitingGesture, setBgmAwaitingGesture] = useState(false);
+  const [bgmLoadError, setBgmLoadError] = useState(false);
   const celloPlayerRef = useRef<QuietCelloPlayer | null>(null);
   const ambientPlayerRef = useRef<AmbientMusicPlayer | null>(null);
   const headerVideoRef = useRef<HTMLVideoElement | null>(null);
   const bottomVideoRef = useRef<HTMLVideoElement | null>(null);
+  const bgmAudioRef = useRef<HTMLAudioElement | null>(null);
+  const bgmDesiredRef = useRef(true);
+  const bgmVolumeRef = useRef(DEFAULT_BGM_VOLUME);
+  const isAttemptingBgmRef = useRef(false);
   const rows = EXPERIENCE_PROGRAMS.map(buildProgramRow);
-  const kakaoHref = formatKakaoHref(CONTACT_CHANNELS.kakaoChatUrl);
-  const phoneDisplay = formatTextField(CONTACT_CHANNELS.phoneNumber);
-  const phoneHref = formatPhoneHref(CONTACT_CHANNELS.phoneNumber);
 
   const applySlowPlayback = () => {
     const video = headerVideoRef.current;
@@ -102,8 +114,32 @@ export default function App() {
     video.playbackRate = targetRate;
   };
 
+  const attemptPlayBgm = async () => {
+    const audio = bgmAudioRef.current;
+    if (!audio || !bgmDesiredRef.current || isAttemptingBgmRef.current) return;
+
+    isAttemptingBgmRef.current = true;
+    audio.volume = bgmVolumeRef.current;
+    audio.muted = bgmVolumeRef.current === 0;
+
+    try {
+      await audio.play();
+      setIsBgmPlaying(true);
+      setBgmAwaitingGesture(false);
+      setBgmLoadError(false);
+    } catch {
+      setIsBgmPlaying(false);
+      if (bgmDesiredRef.current) {
+        setBgmAwaitingGesture(true);
+      }
+    } finally {
+      isAttemptingBgmRef.current = false;
+    }
+  };
+
   useEffect(() => {
     applySlowPlayback();
+    void attemptPlayBgm();
 
     const origin = window.location.origin;
     const currentUrl = `${origin}${window.location.pathname}`;
@@ -129,11 +165,41 @@ export default function App() {
     }
     canonicalLink.setAttribute('href', currentUrl);
 
+    const bgmAudio = bgmAudioRef.current;
+
     return () => {
       celloPlayerRef.current?.stop();
       ambientPlayerRef.current?.stop();
+      bgmAudio?.pause();
     };
   }, []);
+
+  useEffect(() => {
+    if (!bgmAwaitingGesture) {
+      return;
+    }
+
+    const handleFirstInteraction = (event: Event) => {
+      if (!bgmDesiredRef.current) return;
+      if (
+        event.target instanceof Element &&
+        event.target.closest('[data-bgm-skip-unlock="true"]')
+      ) {
+        return;
+      }
+      void attemptPlayBgm();
+    };
+
+    window.addEventListener('click', handleFirstInteraction, { passive: true });
+    window.addEventListener('touchend', handleFirstInteraction, { passive: true });
+    window.addEventListener('keydown', handleFirstInteraction, { passive: true });
+
+    return () => {
+      window.removeEventListener('click', handleFirstInteraction);
+      window.removeEventListener('touchend', handleFirstInteraction);
+      window.removeEventListener('keydown', handleFirstInteraction);
+    };
+  }, [bgmAwaitingGesture]);
 
   useEffect(() => {
     if (bottomVideoFailed) {
@@ -164,6 +230,106 @@ export default function App() {
     return () => window.clearTimeout(fallbackTimer);
   }, [bottomScene, bottomVideoFailed]);
 
+  useEffect(() => {
+    if (typedCharCount < HERO_TAGLINE_CHARS.length) {
+      const typingTimer = window.setTimeout(() => {
+        setTypedCharCount((prev) => prev + 1);
+      }, TYPING_INTERVAL_MS);
+      return () => window.clearTimeout(typingTimer);
+    }
+
+    const pauseTimer = window.setTimeout(() => {
+      setTypedCharCount(0);
+    }, TYPING_PAUSE_MS);
+    return () => window.clearTimeout(pauseTimer);
+  }, [typedCharCount]);
+
+  const typedTagline = HERO_TAGLINE_CHARS.slice(0, typedCharCount).join('');
+
+  const pauseBgmForOtherAudio = () => {
+    bgmDesiredRef.current = false;
+    setBgmAwaitingGesture(false);
+    const audio = bgmAudioRef.current;
+    if (audio && !audio.paused) {
+      audio.pause();
+    }
+    setIsBgmPlaying(false);
+  };
+
+  const handleToggleBgm = () => {
+    const audio = bgmAudioRef.current;
+    if (!audio) return;
+
+    if (isBgmPlaying) {
+      bgmDesiredRef.current = false;
+      setBgmAwaitingGesture(false);
+      audio.pause();
+      setIsBgmPlaying(false);
+      return;
+    }
+
+    if (ambientPlayerRef.current?.isPlaying()) {
+      ambientPlayerRef.current.stop();
+      setActiveTopicMusicId(null);
+    }
+    if (celloPlayerRef.current?.isPlaying()) {
+      celloPlayerRef.current.stop();
+      setIsCelloPlaying(false);
+    }
+
+    const nextVolume =
+      bgmVolumeRef.current === 0 ? DEFAULT_BGM_VOLUME : bgmVolumeRef.current;
+    if (nextVolume !== bgmVolumeRef.current) {
+      bgmVolumeRef.current = nextVolume;
+      setBgmVolume(nextVolume);
+    }
+
+    bgmDesiredRef.current = true;
+    audio.volume = nextVolume;
+    audio.muted = false;
+    void audio
+      .play()
+      .then(() => {
+        setIsBgmPlaying(true);
+        setBgmAwaitingGesture(false);
+      })
+      .catch(() => {
+        setIsBgmPlaying(false);
+      });
+  };
+
+  const handleBgmVolumeChange = (nextVolume: number) => {
+    const clamped = Math.min(1, Math.max(0, nextVolume));
+    bgmVolumeRef.current = clamped;
+    setBgmVolume(clamped);
+
+    const audio = bgmAudioRef.current;
+    if (!audio) return;
+
+    audio.volume = clamped;
+    audio.muted = clamped === 0;
+
+    if (clamped > 0 && bgmDesiredRef.current && audio.paused) {
+      if (ambientPlayerRef.current?.isPlaying()) {
+        ambientPlayerRef.current.stop();
+        setActiveTopicMusicId(null);
+      }
+      if (celloPlayerRef.current?.isPlaying()) {
+        celloPlayerRef.current.stop();
+        setIsCelloPlaying(false);
+      }
+      void audio
+        .play()
+        .then(() => {
+          setIsBgmPlaying(true);
+          setBgmAwaitingGesture(false);
+        })
+        .catch(() => {
+          setIsBgmPlaying(false);
+        });
+    }
+  };
+
   const handleToggleTopicMusic = (topicId: string) => {
     if (!ambientPlayerRef.current) {
       ambientPlayerRef.current = new AmbientMusicPlayer();
@@ -174,6 +340,8 @@ export default function App() {
       setActiveTopicMusicId(null);
       return;
     }
+
+    pauseBgmForOtherAudio();
 
     if (celloPlayerRef.current?.isPlaying()) {
       celloPlayerRef.current.stop();
@@ -205,6 +373,8 @@ export default function App() {
       return;
     }
 
+    pauseBgmForOtherAudio();
+
     if (ambientPlayerRef.current?.isPlaying()) {
       ambientPlayerRef.current.stop();
       setActiveTopicMusicId(null);
@@ -233,7 +403,25 @@ export default function App() {
             <h1 className="text-[22px] sm:text-3xl lg:text-4xl font-bold tracking-tight text-[#ac18ac] leading-snug [text-wrap:balance]">
               마음쉼 체험 비교
             </h1>
-            <p className="mt-2 sm:mt-3 text-[14px] sm:text-base leading-relaxed text-[#574C43] max-w-2xl">
+            <p
+              aria-label={HERO_TAGLINE}
+              className="mt-2 sm:mt-2.5 grid text-[15px] sm:text-lg font-semibold leading-relaxed text-[#5C4636] max-w-2xl"
+            >
+              <span
+                aria-hidden="true"
+                className="invisible select-none pointer-events-none col-start-1 row-start-1"
+              >
+                {HERO_TAGLINE}
+                <span className="inline-block ml-0.5 font-normal">|</span>
+              </span>
+              <span aria-hidden="true" className="col-start-1 row-start-1">
+                {typedTagline}
+                <span className="animate-typing-cursor inline-block ml-0.5 font-normal text-[#B95329]">
+                  |
+                </span>
+              </span>
+            </p>
+            <p className="mt-1.5 sm:mt-2 text-[14px] sm:text-base leading-relaxed text-[#574C43] max-w-2xl">
               체험마다 무엇을 하는지, 얼마나 걸리는지, 비용은 얼마인지 한눈에 살펴보세요.
             </p>
             <div className="mt-4 sm:mt-5 h-0.5 w-12 bg-[#E68A5C]" aria-hidden="true" />
@@ -263,6 +451,7 @@ export default function App() {
               return (
                 <figure
                   key={item.id}
+                  data-bgm-skip-unlock="true"
                   role="button"
                   tabIndex={0}
                   aria-pressed={isTopicPlaying}
@@ -517,80 +706,19 @@ export default function App() {
           </aside>
 
           <div className="mt-5 sm:mt-6">
-            <button
-              type="button"
-              aria-expanded={isInquiryOpen}
-              aria-controls="consultation-inquiry-panel"
-              onClick={() => setIsInquiryOpen((prev) => !prev)}
+            <a
+              href={CONSULTATION_FORM_URL}
+              target="_blank"
+              rel="noopener noreferrer"
               className="w-full sm:w-auto inline-flex items-center justify-center min-h-[44px] px-6 py-3 rounded-xl bg-[#B95329] hover:bg-[#A14621] active:scale-[0.99] text-white text-[15px] font-semibold tracking-tight shadow-sm transition-all duration-150 cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B95329]"
             >
               상담 예약 문의하기
-            </button>
-
-            {isInquiryOpen && (
-              <div
-                id="consultation-inquiry-panel"
-                className="mt-3 rounded-2xl bg-white border border-[#EAE0D5] p-4 sm:p-5 shadow-[0_2px_12px_rgba(68,48,32,0.04)]"
-              >
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {kakaoHref ? (
-                    <a
-                      href={kakaoHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center justify-between gap-3 rounded-xl border border-[#EAE0D5] bg-[#FCF8F2] hover:bg-[#F7F1E7] px-4 py-3.5 min-h-[48px] transition-colors touch-manipulation focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B95329]"
-                    >
-                      <span className="flex items-center gap-2.5 text-[14px] sm:text-[15px] font-semibold text-[#2B2520]">
-                        <MessageCircle className="w-4 h-4 text-[#B95329] shrink-0" aria-hidden="true" />
-                        <span>카카오톡 상담 예약</span>
-                      </span>
-                      <span className="text-[13px] font-medium text-[#B95329] whitespace-nowrap shrink-0">
-                        연결하기
-                      </span>
-                    </a>
-                  ) : (
-                    <div className="flex items-center justify-between gap-3 rounded-xl border border-[#EAE0D5] bg-[#FCF8F2] px-4 py-3.5 min-h-[48px]">
-                      <span className="flex items-center gap-2.5 text-[14px] sm:text-[15px] font-semibold text-[#2B2520]">
-                        <MessageCircle className="w-4 h-4 text-[#786A5E] shrink-0" aria-hidden="true" />
-                        <span>카카오톡 상담 예약</span>
-                      </span>
-                      <span className="text-[13px] sm:text-[14px] text-[#A14D2E] whitespace-nowrap shrink-0">
-                        {formatTextField(CONTACT_CHANNELS.kakaoChatUrl).text}
-                      </span>
-                    </div>
-                  )}
-
-                  {phoneHref ? (
-                    <a
-                      href={phoneHref}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-[#EAE0D5] bg-[#FCF8F2] hover:bg-[#F7F1E7] px-4 py-3.5 min-h-[48px] transition-colors touch-manipulation focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B95329]"
-                    >
-                      <span className="flex items-center gap-2.5 text-[14px] sm:text-[15px] font-semibold text-[#2B2520]">
-                        <Phone className="w-4 h-4 text-[#B95329] shrink-0" aria-hidden="true" />
-                        <span>전화 연결</span>
-                      </span>
-                      <span className="text-[14px] font-semibold text-[#B95329] tabular-nums whitespace-nowrap shrink-0">
-                        {phoneDisplay.text}
-                      </span>
-                    </a>
-                  ) : (
-                    <div className="flex items-center justify-between gap-3 rounded-xl border border-[#EAE0D5] bg-[#FCF8F2] px-4 py-3.5 min-h-[48px]">
-                      <span className="flex items-center gap-2.5 text-[14px] sm:text-[15px] font-semibold text-[#2B2520]">
-                        <Phone className="w-4 h-4 text-[#786A5E] shrink-0" aria-hidden="true" />
-                        <span>전화 연결</span>
-                      </span>
-                      <span className="text-[13px] sm:text-[14px] text-[#A14D2E] whitespace-nowrap shrink-0">
-                        {phoneDisplay.text}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
+            </a>
           </div>
         </section>
 
         <figure
+          data-bgm-skip-unlock="true"
           role="button"
           tabIndex={0}
           aria-pressed={isCelloPlaying}
@@ -682,32 +810,99 @@ export default function App() {
             </div>
           )}
         </figure>
-        <section aria-labelledby="autumn-gallery-title" className="mt-6 sm:mt-8">
-          <h2 id="autumn-gallery-title" className="font-warm-serif mb-3 text-xl font-bold text-[#5C4636]">
-            가을 풍경
-          </h2>
-          <div className="grid items-start gap-3 sm:grid-cols-[9fr_28.44fr] sm:gap-4">
-            <img
-              src="/assets/autumn/20261118_120609.webp"
-              alt="붉은색과 주황색 단풍으로 물든 숲"
-              width={923}
-              height={1641}
-              loading="lazy"
-              className="mx-auto h-auto w-full max-w-[240px] rounded-2xl sm:max-w-none"
-            />
-            <img
-              src="/assets/autumn/20261118_130525.webp"
-              alt="낙엽이 내려앉은 길과 그 옆으로 이어지는 단풍나무"
-              width={1729}
-              height={973}
-              loading="lazy"
-              className="h-auto w-full rounded-2xl"
-            />
-          </div>
-        </section>
+
+        <FourSeasonsGallery />
       </main>
 
       <footer className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-8 border-t border-[#EAE0D5]">
+        <audio
+          ref={bgmAudioRef}
+          src={BGM_AUDIO_SRC}
+          loop
+          preload="auto"
+          playsInline
+          onPlay={() => {
+            setIsBgmPlaying(true);
+            setBgmAwaitingGesture(false);
+            setBgmLoadError(false);
+          }}
+          onPause={() => setIsBgmPlaying(false)}
+          onError={() => {
+            bgmDesiredRef.current = false;
+            setIsBgmPlaying(false);
+            setBgmAwaitingGesture(false);
+            setBgmLoadError(true);
+          }}
+        />
+
+        <section
+          aria-label="배경음악 조절"
+          className="mb-5 rounded-2xl bg-white border border-[#EAE0D5] px-4 py-3.5 sm:px-5 sm:py-4 shadow-[0_2px_10px_rgba(68,48,32,0.04)]"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-5">
+            <div className="flex items-center justify-between sm:justify-start gap-3">
+              <div className="min-w-0">
+                <p className="text-[14px] font-semibold text-[#2B2520] leading-tight">
+                  배경음악
+                </p>
+                <p className="mt-0.5 text-[12px] text-[#786A5E] leading-tight">
+                  {bgmLoadError
+                    ? '음악 파일을 불러오지 못했어요'
+                    : isBgmPlaying
+                      ? '온화한 첼로의 오후 재생 중'
+                      : bgmAwaitingGesture
+                        ? '화면을 터치하면 배경음악이 나와요'
+                        : '배경음악이 꺼져 있어요'}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                data-bgm-skip-unlock="true"
+                onClick={handleToggleBgm}
+                aria-pressed={isBgmPlaying}
+                aria-label={isBgmPlaying ? '배경음악 끄기' : '배경음악 켜기'}
+                className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl text-[13px] font-semibold tracking-tight transition-colors cursor-pointer select-none touch-manipulation [-webkit-tap-highlight-color:transparent] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B95329] ${
+                  isBgmPlaying
+                    ? 'bg-[#B95329] hover:bg-[#A14621] text-white'
+                    : 'bg-[#F7F1E7] hover:bg-[#EFE5D7] text-[#3A322B] border border-[#EAE0D5]'
+                }`}
+              >
+                {isBgmPlaying ? (
+                  <Volume2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                ) : (
+                  <VolumeX className="w-4 h-4 shrink-0" aria-hidden="true" />
+                )}
+                <span>{isBgmPlaying ? 'ON' : 'OFF'}</span>
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2.5 sm:flex-1 sm:max-w-xs min-w-0">
+              <label
+                htmlFor="bgm-volume-slider"
+                className="text-[13px] font-medium text-[#6B5E53] whitespace-nowrap shrink-0"
+              >
+                볼륨
+              </label>
+              <input
+                id="bgm-volume-slider"
+                data-bgm-skip-unlock="true"
+                type="range"
+                min={0}
+                max={1}
+                step={0.01}
+                value={bgmVolume}
+                onChange={(event) => handleBgmVolumeChange(Number(event.target.value))}
+                aria-label="배경음악 볼륨 조절"
+                className="w-full min-w-0 min-h-[44px] accent-[#B95329] cursor-pointer touch-manipulation bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B95329]"
+              />
+              <span className="w-9 text-right text-[13px] font-medium text-[#5C5046] tabular-nums shrink-0">
+                {Math.round(bgmVolume * 100)}%
+              </span>
+            </div>
+          </div>
+        </section>
+
         <p className="text-[13px] text-[#786A5E]">연습용 예시 페이지</p>
       </footer>
     </div>
